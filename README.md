@@ -6,7 +6,15 @@ Place matching crops on two versions of the same picture. Vote on each detail be
 
 [**Try the kingfisher demo**](https://haixia-sketch.github.io/CropJury/) · [Offline editor](https://github.com/haixia-sketch/CropJury/releases/latest/download/CropJury.html) · [Example ballot](https://github.com/haixia-sketch/CropJury/releases/latest/download/CropJury-example.html) · [简体中文](README.zh-CN.md)
 
-![Choosing between the same three crops, revealing the result and exporting a blind test](docs/walkthrough.gif)
+![The kingfisher eye in a 50/50 blend beside a map of pixel changes](docs/editor.png)
+
+## Find the subtle changes
+
+In the kingfisher demo, press **D** or choose **Difference**. Look along the eye and feathers. The first view blends the two crops equally. Brighter marks on the second show larger differences. Raise **Gain** from 1× to 32× to make small changes easier to spot. Drag either view to pan both.
+
+Press **D** again, **Esc**, or **Back to A/B** to return to your previous layout and vote. Switching views and adjusting gain preserve votes and the test ID. Voting pauses on the map. Neither the map nor the blend is included in a ballot or result sheet.
+
+The map compares the current 1200 × 800 rendered crops using the largest absolute difference in premultiplied red, green, blue or alpha. Gain multiplies the display intensity up to the brightest color. The scale stays fixed between details. Resampling and misalignment can light up edges, so use the map to locate changes and the photos to judge quality.
 
 ## Try three decisions
 
@@ -15,6 +23,8 @@ Place matching crops on two versions of the same picture. Vote on each detail be
 3. Drop in two photos or two outputs from your own workflow. Drag either image to pan both, or switch to **Wipe**. Use the overview to move to another area. Changing a crop clears only its own vote.
 
 ## Send a blind test
+
+![Choosing between three crops, revealing the result and exporting a blind test](docs/walkthrough.gif)
 
 - Use **Share blind test**. Save your private key separately. It contains the source filenames, dimensions and the positions of your crops.
 - Send only the ballot HTML. Open it in a browser that allows local JavaScript. It includes both crops for every detail, re-rendered as 900 × 600 PNGs. Filenames, source metadata and your votes stay out of this file.
@@ -32,14 +42,14 @@ The local **Save results PNG** button makes a contact sheet with neutral source 
 
 ## Run locally
 
-Open `web/index.html` in a modern browser. To run the tests and build a self-contained editor with Node.js 22 or later, use
+To run the tests and build a self-contained editor with Node.js 22 or later, use
 
 ```sh
 node --test tests/core.test.cjs
 node build.cjs
 ```
 
-Open `dist/CropJury.html`. No packages, network calls or model keys are needed for the offline editor. Bug reports are easiest to reproduce with the sample or synthetic images. Keep private photos and source keys out of public issues.
+Open `dist/CropJury.html`. No packages, network calls or model keys are needed for the offline editor. For development, serve `web/` over local HTTP. Opening `web/index.html` directly can block pixel access to the separate demo JPEG, which affects the map and exports. Bug reports are easiest to reproduce with the sample or synthetic images. Keep private photos and source keys out of public issues.
 
 ## Credits
 

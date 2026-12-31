@@ -6,7 +6,15 @@
 
 [**在线盲测**](https://haixia-sketch.github.io/CropJury/) · [下载离线编辑器](https://github.com/haixia-sketch/CropJury/releases/latest/download/CropJury.html) · [下载盲测示例](https://github.com/haixia-sketch/CropJury/releases/latest/download/CropJury-example.html) · [English](README.md)
 
-![翠鸟示例，同步查看两版照片的细节](docs/editor-zh.png)
+![翠鸟眼睛处的等权叠图与差异图](docs/editor-zh.png)
+
+## 快速找到变化
+
+在翠鸟示例里按 **D** 或点 **差异**，留意眼睛边缘和羽毛。第一幅将两版等权叠加，第二幅用颜色表示差异，越亮说明变化越大。将 **增益** 从 1× 调到 32×，可以看清微小变化。拖动任意一幅，两边同步平移。
+
+差异模式下暂停投票。再按 **D**、按 **Esc** 或点 **返回对比**，可回到先前的并排或滑动视图继续盲选。切换视图和调整增益都保留投票及盲测编号。分享文件和结果图不含叠图、差异图。
+
+差异图比较当前两幅渲染为 1200 × 800 像素的局部。每个像素取预乘透明度后的红、绿、蓝和透明度四个通道中最大的绝对差值，再按增益放大，达到最高亮度后不再变亮。各局部使用同一色标。重采样或构图错位也会让边缘发亮，判断画质时请回到原图对照。
 
 ## 先试一轮
 
@@ -32,13 +40,13 @@
 
 ## 源码运行
 
-可直接用现代浏览器打开 `web/index.html`。安装 Node.js 22 或更高版本后，可执行以下命令测试并构建单文件。
+安装 Node.js 22 或更高版本后，可执行以下命令测试并构建单文件。
 
 ```sh
 node --test tests/core.test.cjs
 node build.cjs
 ```
 
-打开 `dist/CropJury.html` 即可，无需安装依赖。反馈问题时请使用示例图或合成图片，避免在公开区上传私人照片或对照表。
+打开 `dist/CropJury.html` 即可，无需安装依赖。开发时可用本机 HTTP 服务打开 `web/`。直接双击 `web/index.html` 时，浏览器可能限制读取独立的示例 JPEG，影响示例的差异图和导出。反馈问题时请使用示例图或合成图片，避免在公开区上传私人照片或对照表。
 
 代码及界面采用 [MIT 许可](LICENSE)。内置[翠鸟照片](https://commons.wikimedia.org/wiki/File:Alcedo_Atthis_881594.jpg)由 LubosHouska 创作，依据 [CC0](https://creativecommons.org/publicdomain/zero/1.0/) 使用。项目使用 AI 辅助开发。

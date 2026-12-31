@@ -93,6 +93,53 @@ const Jury = (() => {
     const { x, y, w, h } = frame(p, r)
     return [(x - w / 2) * image.width, (y - h / 2) * image.height, w * image.width, h * image.height]
   }
+  // Both arrays come from getImageData on the same-sized crops. Replace the
+  // first scratch buffer with an equal blend. Premultiplying RGB keeps hidden
+  // colors in transparent pixels out of both the blend and the difference.
+  function blendAndMeasure(a, b) {
+    if (a.length !== b.length || a.length % 4) throw Error('pixels')
+    const delta = new Uint8Array(a.length / 4)
+    for (let i = 0, j = 0; i < a.length; i += 4, j++) {
+      const x = a[i + 3],
+        y = b[i + 3],
+        sum = x + y
+      let peak = Math.abs(x - y) * 255
+      for (let k = i; k < i + 3; k++) {
+        const left = a[k] * x,
+          right = b[k] * y
+        peak = Math.max(peak, Math.abs(left - right))
+        a[k] = sum ? Math.round((left + right) / sum) : 0
+      }
+      a[i + 3] = Math.round(sum / 2)
+      delta[j] = Math.round(peak / 255)
+    }
+    return delta
+  }
+  // A fixed lightness ramp keeps the same scale across details and both
+  // source orders. A gain change recolors only the cached differences.
+  const ramp = [
+    [15, 27, 38],
+    [20, 97, 105],
+    [59, 174, 140],
+    [182, 229, 102],
+    [255, 253, 191],
+  ]
+  const colors = Array.from({ length: 256 }, (_, i) => {
+    const pos = (i / 255) * (ramp.length - 1)
+    const stop = Math.min(ramp.length - 2, Math.floor(pos))
+    return ramp[stop].map((v, k) => Math.round(v + (ramp[stop + 1][k] - v) * (pos - stop)))
+  })
+  function colorize(delta, rgba, gain) {
+    if (rgba.length !== delta.length * 4) throw Error('pixels')
+    if (!Number.isInteger(gain) || gain < 1 || gain > 32) throw Error('gain')
+    for (let i = 0, k = 0; i < delta.length; i++, k += 4) {
+      const rgb = colors[Math.min(255, delta[i] * gain)]
+      rgba[k] = rgb[0]
+      rgba[k + 1] = rgb[1]
+      rgba[k + 2] = rgb[2]
+      rgba[k + 3] = 255
+    }
+  }
   const randomSide = () => crypto.getRandomValues(new Uint8Array(1))[0] % 2
   const sessionId = () =>
     Array.from(crypto.getRandomValues(new Uint8Array(4)), (x) => x.toString(16).padStart(2, '0'))
@@ -174,6 +221,9 @@ const Jury = (() => {
     frame,
     move,
     sample,
+    blendAndMeasure,
+    ramp,
+    colorize,
     randomSide,
     sessionId,
     point,

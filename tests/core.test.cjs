@@ -180,3 +180,59 @@ test('does not silently mix test IDs, malformed lines or different point counts'
     assert.throws(() => j.countReplies(first + bad), /format 2/)
   assert.throws(() => j.countReplies('X'.repeat(64001)), /limit/)
 })
+
+test('the difference view gives the same blend and map with either A/B order', () => {
+  const first = [10, 50, 80, 255, 0, 0, 0, 255, 15, 20, 25, 255]
+  const second = [11, 29, 84, 255, 250, 100, 0, 255, 15, 20, 25, 255]
+  for (const [a, b] of [
+    [first, second],
+    [second, first],
+  ]) {
+    const scratch = Uint8ClampedArray.from(a),
+      other = Uint8ClampedArray.from(b)
+    const delta = j.blendAndMeasure(scratch, other)
+    assert.deepEqual([...delta], [21, 250, 0])
+    assert.deepEqual([...scratch], [11, 40, 82, 255, 125, 50, 0, 255, 15, 20, 25, 255])
+    assert.deepEqual([...other], b)
+  }
+})
+
+test('hidden RGB is ignored, alpha changes and semitransparent colors remain visible', () => {
+  const a = [231, 17, 99, 0, 65, 77, 89, 0, 255, 0, 0, 128, 0, 0, 0, 255]
+  const b = [4, 6, 8, 0, 1, 3, 9, 255, 0, 0, 255, 128, 0, 0, 0, 253]
+  for (const [left, right] of [
+    [a, b],
+    [b, a],
+  ]) {
+    const pixels = Uint8ClampedArray.from(left)
+    const delta = j.blendAndMeasure(pixels, right)
+    assert.deepEqual([...delta], [0, 255, 128, 2])
+    assert.deepEqual([...pixels], [0, 0, 0, 0, 1, 3, 9, 128, 128, 0, 128, 128, 0, 0, 0, 254])
+  }
+})
+
+test('gain amplifies subtle differences, clips at the top and can be reversed', () => {
+  const delta = Uint8Array.of(0, 1, 8, 255)
+  const colors = new Uint8ClampedArray(16)
+  j.colorize(delta, colors, 1)
+  const base = colors.slice()
+  assert.deepEqual([...base.slice(0, 4)], [...j.ramp[0], 255])
+  assert.deepEqual([...base.slice(12)], [...j.ramp.at(-1), 255])
+  j.colorize(delta, colors, 8)
+  assert.deepEqual(colors.slice(4, 8), base.slice(8, 12))
+  j.colorize(delta, colors, 32)
+  assert.deepEqual(colors.slice(8, 12), base.slice(12))
+  assert.deepEqual(colors.slice(0, 4), base.slice(0, 4))
+  j.colorize(delta, colors, 1)
+  assert.deepEqual(colors, base)
+  assert.deepEqual([...delta], [0, 1, 8, 255])
+})
+
+test('difference helpers reject unmatched buffers and invalid gain', () => {
+  assert.throws(() => j.blendAndMeasure([1], [2]), /pixels/)
+  assert.throws(() => j.blendAndMeasure([1, 2, 3, 4], []), /pixels/)
+  assert.throws(() => j.colorize([1], [], 1), /pixels/)
+  for (const gain of [-1, 0, 1.25, NaN, 33]) {
+    assert.throws(() => j.colorize([1], new Uint8ClampedArray(4), gain), /gain/)
+  }
+})

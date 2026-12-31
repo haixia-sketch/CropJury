@@ -7,6 +7,7 @@ const t = (a, b) => (zh ? b : a)
 const icons = {
   pair: '<rect x="3" y="4" width="7" height="16" rx="1.8"/><rect x="14" y="4" width="7" height="16" rx="1.8"/>',
   wipe: '<path d="M12 2v20M8 5H4v14h4M16 5h4v14h-4"/>',
+  diff: '<circle cx="9" cy="12" r="7"/><circle cx="15" cy="12" r="7"/><path d="M12 8v8"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   prev: '<path d="m14.5 6-6 6 6 6"/>',
@@ -46,6 +47,9 @@ let photos = [],
   ratio = 1,
   demo = false,
   wipe = false,
+  diff = false,
+  gain = 8,
+  heat = null,
   split = 50,
   token = 0,
   id = '',
@@ -97,6 +101,9 @@ function install(list, files = [], example = false) {
   points = initial
   at = 0
   wipe = false
+  diff = false
+  gain = 8
+  heat = null
   split = 50
   id = Jury.sessionId()
   slots = []
@@ -207,22 +214,28 @@ function render() {
   ${mini('help', 'more', t('How it works', '使用帮助'))}${btn('lang', t('中文', 'EN'), 'quiet lang')}${btn('new', icon('plus') + t('New pair', '新建对比'), 'primary')}</div></header>
   <main class="shell">
   <div class="heading"><div><div class="kicker"><span></span>${demo ? t('DEMO  /  KINGFISHER', '示例  /  翠鸟') : t('BLIND COMPARISON', '双图盲测')}</div>
-  <h1>${t('Which crop looks better?', '哪边的细节更好？')}</h1></div>
+  <h1 id="question"></h1></div>
   <div class="actions">${btn('share', icon('share') + t('Share blind test', '分享盲测'), 'secondary')}${btn('results', icon('chart') + '<span id="results-label"></span>', 'accent')}</div></div>
-  <div class="toolbar"><div class="switch">${btn('pair', icon('pair') + t('Side by side', '并排'))}${btn('wipe', icon('wipe') + t('Wipe', '滑动'))}</div>
+  <div class="toolbar"><div class="switch" role="group" aria-label="${t('View', '查看模式')}">${btn('pair', icon('pair') + t('Side by side', '并排'))}${btn('wipe', icon('wipe') + t('Wipe', '滑动'))}${btn('diff', icon('diff') + t('Difference', '差异'), '', `aria-keyshortcuts="D" title="${t('Toggle the difference map', '切换差异图')} (D)"`)}</div>
   <div class="navigator">${mini('prev', 'prev', t('Previous detail', '上一处'))}<b id="step"></b>${mini('next', 'next', t('Next detail', '下一处'))}</div>
   <label class="zoom">${icon('zoom')}<input type="range" min="1" max="16" step=".05" id="zoom" aria-label="${t('Magnification', '放大倍数')}"><output id="scale"></output></label></div>
   <section class="views" id="views" aria-label="${t('Matching crops', '同步局部')}">
   ${[0, 1].map((side) => `<div class="view"><canvas class="photo" id="img${side}" width="1200" height="800" aria-label="${side ? 'B' : 'A'}"></canvas><b class="tag">${side ? 'B' : 'A'}</b></div>`).join('')}
   <div id="wipe-line" aria-hidden="true"><i>‹ ›</i></div><input id="wipe" type="range" aria-label="${t('Wipe position', '分隔线位置')}" min="1" max="99" value="${split}"></section>
   <div class="picks">${[0, 2, 1].map((v) => btn('pick' + v, `${v === 2 ? icon('equal') : ''}<span>${v === 2 ? t('Tie', '平局') : t('Pick ', '选 ') + (v ? 'B' : 'A')}</span><kbd>${['A', 'B', 'T'][v]}</kbd>`, 'pick')).join('')}</div>
+  <div id="diff-tools" hidden>
+    <span class="legend">${t('Same', '相同')}<i style="background:linear-gradient(to right,${Jury.ramp.map((rgb) => 'rgb(' + rgb.join(',') + ')').join(',')})"></i>${t('Larger change', '差异大')}</span>
+    <label class="gain">${t('Gain', '增益')}<input type="range" id="gain" min="1" max="32" step="1" value="${gain}"><output for="gain" id="gain-label"></output></label>
+    ${btn('back', t('Back to A/B', '返回对比') + '<kbd>D</kbd>', 'primary')}
+  </div>
   <div id="hint" class="hint">${icon('move')}<span>${t('Drag either crop to pan both. A and B shuffle for each detail.', '拖动图片可同步平移。每个局部的 A、B 都随机排列。')}</span></div>
+  <div id="diff-hint" class="hint" hidden>${t('Brighter areas show larger differences. Drag to pan or raise the gain to see subtle changes.', '越亮的地方差异越大。拖动可同步平移，提高增益可看清细微差别。')}</div>
   <section class="rack"><div class="map"><canvas id="map" aria-label="${t('Choose the center of the crop', '定位局部中心')}"></canvas></div>
   <div class="rail"><div class="rail-head"><b>${t('Details', '查看局部')}</b><span id="pending"></span><span class="flex"></span>${mini('remove', 'trash', t('Remove this detail', '移除此局部'))}</div>
   <div class="film" id="film"></div></div>
   <div class="meta"><span>${icon('crop')} ${t('Crop dimensions', '局部尺寸')}</span><b id="dimensions"></b>${btn('reset', icon('reload') + t('Restart voting', '重置投票'), 'quiet')}</div>
   </section>
-  <footer><span>CropJury　v0.1.0</span>${btn('count', t('Tally replies', '汇总回票'), 'quiet')}${btn('help', t('Guide & credits', '帮助与来源'), 'quiet')}<a href="https://github.com/haixia-sketch/CropJury" target="_blank" rel="noreferrer">GitHub ↗</a></footer>
+  <footer><span>CropJury　v0.2.0</span>${btn('count', t('Tally replies', '汇总回票'), 'quiet')}${btn('help', t('Guide & credits', '帮助与来源'), 'quiet')}<a href="https://github.com/haixia-sketch/CropJury" target="_blank" rel="noreferrer">GitHub ↗</a></footer>
   </main><div class="sr" role="status" id="progress"></div>`
   $('#drop').textContent = t('Drop two images to compare', '放入两张图片开始对比')
   bindScene()
@@ -298,10 +311,42 @@ function drawMap() {
     g.stroke()
   })
 }
+function recolor() {
+  if (!diff || !heat) return
+  Jury.colorize(heat.delta, heat.pixels.data, gain)
+  $('#img1').getContext('2d').putImageData(heat.pixels, 0, 0)
+  $('#gain-label').textContent = gain + '×'
+  $('#gain').setAttribute('aria-valuetext', gain + '×')
+}
+function drawDifference() {
+  const read = (c) => c.getContext('2d').getImageData(0, 0, c.width, c.height)
+  const left = $('#img0'),
+    blend = read(left),
+    pixels = read($('#img1'))
+  heat = { delta: Jury.blendAndMeasure(blend.data, pixels.data), pixels }
+  left.getContext('2d').putImageData(blend, 0, 0)
+  recolor()
+}
 function drawCrops() {
   const p = points[at],
     f = Jury.frame(p, ratio)
   for (const side of [0, 1]) paint($('#img' + side), side ^ p.flip, p)
+  heat = null
+  if (diff) {
+    try {
+      drawDifference()
+    } catch {
+      // Unbundled file:// images may be readable for display only.
+      diff = false
+      notice(
+        t(
+          'Cannot read crop pixels. Try the offline editor or choose local files.',
+          '无法读取局部像素，请使用单文件离线版或选择本机图片。',
+        ),
+      )
+      return refresh()
+    }
+  }
   $('#zoom').value = p.z
   $('#scale').textContent = Number(p.z.toFixed(2)) + '×'
   $('#dimensions').textContent =
@@ -324,17 +369,30 @@ function refresh() {
     : t('Results', '结果') + ' ' + r.count + '/' + points.length
   $('[data-cmd=results]').disabled = !r.complete
   $('[data-cmd=remove]').disabled = points.length <= 1
-  $('#views').classList.toggle('wiping', wipe)
+  const mode = diff ? 'diff' : wipe ? 'wipe' : 'pair'
+  $('#question').textContent = diff
+    ? t('Where do they differ?', '哪些地方有差异？')
+    : t('Which crop looks better?', '哪边的细节更好？')
+  $('#views').classList.toggle('wiping', mode === 'wipe')
+  $('#views').classList.toggle('difference', diff)
+  $('.picks').hidden = $('#hint').hidden = diff
+  $('#diff-tools').hidden = $('#diff-hint').hidden = !diff
   $('#views').style.setProperty('--split', split + '%')
   $('#wipe').value = split
-  for (const cmd of ['pair', 'wipe'])
-    $('[data-cmd=' + cmd + ']').setAttribute('aria-pressed', String((cmd === 'wipe') === wipe))
+  for (const cmd of ['pair', 'wipe', 'diff'])
+    $('[data-cmd=' + cmd + ']').setAttribute('aria-pressed', String(cmd === mode))
   document.querySelectorAll('.tile').forEach((el, i) => {
     el.setAttribute('aria-pressed', String(i === at))
     el.classList.toggle('done', points[i].vote !== null)
   })
   for (const i of [0, 1, 2]) $('[data-cmd=pick' + i + ']').setAttribute('aria-pressed', String(pt.vote === i))
-  for (const side of [0, 1]) $('#img' + side).parentElement.classList.toggle('picked', pt.vote === side)
+  const tags = diff ? [t('50/50 blend', '等权叠图'), t('Difference', '差异图')] : ['A', 'B']
+  for (const side of [0, 1]) {
+    const photo = $('#img' + side)
+    photo.parentElement.classList.toggle('picked', !diff && pt.vote === side)
+    photo.parentElement.querySelector('.tag').textContent = tags[side]
+    photo.setAttribute('aria-label', tags[side])
+  }
   $('[data-cmd=prev]').disabled = at === 0
   $('[data-cmd=next]').disabled = at === points.length - 1
   const tile = $('[data-cmd=spot' + at + ']'),
@@ -358,6 +416,10 @@ function update(patch) {
   } else drawCrops()
 }
 function bindScene() {
+  $('#gain').oninput = (e) => {
+    gain = Number(e.target.value)
+    recolor()
+  }
   $('#zoom').oninput = (e) => update({ z: Number(e.target.value) })
   $('#wipe').oninput = (e) => {
     split = Number(e.target.value)
@@ -408,6 +470,10 @@ function changeIndex(i) {
   refresh()
 }
 function vote(v) {
+  if (diff) {
+    notice(t('Return to A/B to vote. Press D or Escape.', '请先返回对比再投票，可按 D 或 Esc。'))
+    return
+  }
   if (![0, 1, 2].includes(v)) return
   points[at].vote = v
   changeIndex(Jury.next(points, at))
@@ -608,6 +674,7 @@ function help() {
     `<h3>1　${t('Choose two versions', '选两版')}</h3>
   <p>${t('Start with the demo, or drop two images of the same subject. For a fair test, match the framing first. Each crop is sampled at the same relative coordinates and displayed at the same size.', '先用示例，或拖入同一画面的两个版本。请先对齐构图。每组按相同比例位置取景，统一显示大小。')}</p>
   <h3>2　${t('Check the details', '检查细节')}</h3><p>${t('Add up to eight details. Drag a crop or use the map to move it. Use the slider to zoom and Wipe for a moving split. Changing the crop clears its vote.', '最多可查看八处。拖动图片或点击小地图调整位置，用滑杆放大，也可用滑动模式对照。更改取景会清空该处投票。')}</p>
+  <p>${t('Press D for an equal blend and a map of the current crop. Raise Gain to highlight small pixel changes. Bright areas show where the images differ most. Press D again to compare and vote. This view stays out of shared ballots and result sheets.', '按 D 查看当前局部的等权叠图和差异图。提高增益能看清微小差异。画面越亮，表示两版差异越大。再按 D 返回盲选。差异图不会进入盲测文件或结果图。')}</p>
   <h3>3　${t('Vote, then reveal', '盲选再揭晓')}</h3><p>${t('Press A, B or T for a tie. Use ← and → to revisit a vote. Source order is randomized per detail. Results reflect personal preference. Reloading clears the session.', '按 A、B 或 T 键选择或判平，左右键返回其他局部。每个局部独立随机排列，结果只代表个人偏好。刷新会清除本轮数据。')}</p>
   <p class="muted">${t('The demo compares a photograph with a version reduced to one third in each dimension.', '示例将原照片与长宽分别缩小到三分之一的版本对比。')} <a href="https://commons.wikimedia.org/wiki/File:Alcedo_Atthis_881594.jpg" target="_blank" rel="noreferrer">LubosHouska · CC0</a></p>`,
   )
@@ -635,7 +702,17 @@ function handle(cmd) {
   if (cmd === 'ballot') return downloadBallot()
   if (cmd === 'results') return result()
   if (cmd === 'sheet') return sheet()
+  if (cmd === 'diff' || cmd === 'back') {
+    diff = cmd === 'diff' && !diff
+    drag = null
+    refresh()
+    const mode = diff ? 'diff' : wipe ? 'wipe' : 'pair'
+    $('[data-cmd=' + mode + ']').focus({ preventScroll: true })
+    return
+  }
   if (cmd === 'pair' || cmd === 'wipe') {
+    diff = false
+    drag = null
     wipe = cmd === 'wipe'
     split = 50
     return refresh()
@@ -651,6 +728,7 @@ function handle(cmd) {
     )
   }
   if (cmd === 'restart') {
+    diff = false
     points = points.map((p) => Jury.point(p.x, p.y, p.z, ratio))
     dlg.close()
     changeIndex(0)
@@ -725,7 +803,15 @@ document.addEventListener('keydown', (e) => {
     update({ x: p.x + (dx * p.w) / 16, y: p.y + (dy * p.h) / 16 })
     return
   }
-  const k = { a: 'pick0', b: 'pick1', t: 'pick2', arrowleft: 'prev', arrowright: 'next' }[e.key.toLowerCase()]
+  const k = {
+    a: 'pick0',
+    b: 'pick1',
+    t: 'pick2',
+    d: 'diff',
+    escape: diff && 'back',
+    arrowleft: 'prev',
+    arrowright: 'next',
+  }[e.key.toLowerCase()]
   if (k) {
     e.preventDefault()
     handle(k)
